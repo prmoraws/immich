@@ -19,7 +19,7 @@ Os logs posteriores não mostraram novas falhas de marcador; o servidor executou
 
 Os logs registraram duas desconexões temporárias do microservices worker, com reconexão após aproximadamente 29 segundos. Isso não comprova a causa dos 17 reinícios anteriores do container principal. A inspeção anterior indicou `OOMKilled=false`; os eventos Docker consultados não retornaram eventos, mas a retenção é limitada.
 
-## 3. Machine Learning: correção CUDA aplicada
+## 3. Machine Learning: correção CUDA aplicada e saudável
 
 ### Configuração efetiva
 
@@ -60,11 +60,13 @@ docker compose pull immich-machine-learning
 docker compose up -d --no-deps immich-machine-learning
 ```
 
-Apenas o container `immich_machine_learning` foi recriado. A listagem imediatamente após a operação mostrou:
-- `immich_machine_learning`: imagem `ghcr.io/immich-app/immich-machine-learning:release-cuda`, estado `Up`, health `starting` (a consulta ocorreu cerca de 1 segundo após iniciar);
-- `immich_server`: permaneceu `healthy`;
-- `immich_postgres`: permaneceu `healthy`;
-- `immich_redis`: permaneceu `healthy`.
+Apenas o container `immich_machine_learning` foi recriado. Na verificação posterior, cerca de 21 minutos após a inicialização:
+- `immich_machine_learning`: imagem `ghcr.io/immich-app/immich-machine-learning:release-cuda`, `Up 21 minutes (healthy)`;
+- `immich_server`: `healthy`;
+- `immich_postgres`: `healthy`;
+- `immich_redis`: `healthy`.
+
+Os logs do ML confirmaram inicialização normal do Immich ML v3.4.2, Gunicorn, worker Uvicorn e conclusão do startup da aplicação, sem erro visível nessa coleta.
 
 ### Verificação ONNX
 
@@ -79,23 +81,23 @@ Resultado:
 ['TensorrtExecutionProvider', 'CUDAExecutionProvider', 'CPUExecutionProvider']
 ```
 
-**Conclusão parcial:** a imagem CUDA foi aplicada e o ONNX Runtime disponibiliza CUDA e TensorRT. Ainda falta confirmar que um job real do Immich executa com CUDA e que a saúde do container ML passa para `healthy`. Não afirmar uso efetivo da GPU até essa verificação.
+**Conclusão:** a variante CUDA está aplicada, o container ML está saudável e ONNX Runtime disponibiliza TensorRT e CUDA.
 
-Próxima verificação read-only:
+### Uso real da GPU
+
+A consulta `nvidia-smi` no WSL identificou a GeForce RTX 4050, mas mostrou 0% de utilização no instante da coleta e apenas processos gráficos Xwayland. Isso não é evidência de falha: não havia confirmação de um job de inferência em andamento naquele momento.
+
+Para confirmar uso efetivo, iniciar um job novo de ML no Immich (por exemplo, uma tarefa de reconhecimento facial ou Smart Search ainda pendente) e, enquanto processa, executar:
 ```bash
-cd /mnt/d/Immich_Config
-docker compose ps
-docker logs --tail 100 immich_machine_learning 2>&1
 nvidia-smi
+docker logs --since 5m immich_machine_learning 2>&1
 ```
 
-Após iniciar um job novo de ML no Immich, consultar novamente os logs e `nvidia-smi` para confirmar atividade. Não reprocessar jobs já concluídos apenas por causa da troca de provider.
-
-Se o container não ficar saudável ou os logs indicarem falha, não alterar drivers, runtime ou WSL às cegas. Recolher os logs completos e diagnosticar.
+Não reprocessar tarefas já concluídas apenas por causa da troca de provider. Não alterar drivers, runtime ou WSL sem evidência de erro.
 
 ## 4. Atualização geral do Immich
 
-O servidor havia informado disponibilidade da versão v3.4.2 (release em 2026-11-18). **Nenhuma atualização geral foi executada.** O servidor continua usando a imagem `ghcr.io/immich-app/immich-server:release`.
+O servidor havia informado disponibilidade da versão v3.4.2 (release em 2026-11-18). **Nenhuma atualização geral da stack foi executada.** A imagem do servidor continua declarada como `ghcr.io/immich-app/immich-server:release`. O container ML inicializou com v3.4.2.
 
 Não atualizar servidor, banco, Redis ou stack inteira até validar backup restaurável do banco, cópia independente dos originais e plano de restauração.
 
@@ -110,12 +112,12 @@ Não remover nem reorganizar arquivos da biblioteca. Não executar comandos glob
 | Item | Resultado |
 |---|---|
 | Marcadores `.immich` | Presentes; erros ausentes nos logs posteriores |
-| Servidor Immich | Permaneceu saudável durante a troca do ML |
-| PostgreSQL e Redis | Permaneceram saudáveis |
+| Servidor Immich | Saudável |
+| PostgreSQL e Redis | Saudáveis |
+| Machine Learning | `release-cuda`, saudável |
+| ONNX Runtime | TensorRT, CUDA e CPU disponíveis |
+| RTX 4050 | Reconhecida pelo WSL; uso em job ainda não observado |
 | Causa dos 17 reinícios | Ainda não comprovada |
-| Imagem ML | `release-cuda` aplicada |
-| ONNX Runtime | CUDA e TensorRT disponíveis |
-| Uso efetivo da GPU em job | Ainda precisa ser confirmado |
-| Atualização geral para v3.4.2 | Não executada |
+| Atualização geral da stack | Não executada |
 | Backup restaurável | Ainda não comprovado |
 | Biblioteca original | Não alterada |
