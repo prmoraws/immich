@@ -1,0 +1,43 @@
+# Segredos e configuracoes locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*
+*secret*
+
+# Dados pessoais do Immich — nunca versionar
+/upload/
+/library/
+/thumbs/
+/encoded-video/
+/profile/
+/backups/
+/model-cache/
+**/upload/
+**/library/
+**/thumbs/
+**/encoded-video/
+**/profile/
+**/backups/
+**/model-cache/
+
+# Banco, dumps e backups
+*.sql
+*.sql.gz
+*.dump
+*.backup
+*.tar
+*.tar.gz
+*.7z
+*.zip
+
+# Logs e temporarios
+*.log
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
